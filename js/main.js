@@ -64,6 +64,22 @@ if (form) {
 
   let captchaWidget;
   if (liveInquiry) {
+    form.action = FORM_ENDPOINT;
+    form.method = 'post';
+    form.addEventListener('formdata', ({ formData }) => {
+      formData.set('access_key', WEB3FORMS_ACCESS_KEY);
+      formData.set('subject', 'New Ruvant project inquiry');
+      formData.set('redirect', new URL('thank-you.html', location.href).href);
+      if (captchaWidget !== undefined) {
+        formData.set('h-captcha-response', window.hcaptcha.getResponse(captchaWidget));
+      }
+    });
+    window.addEventListener('pageshow', event => {
+      if (!event.persisted) return;
+      button.disabled = false;
+      status.textContent = '';
+      if (captchaWidget !== undefined) window.hcaptcha.reset(captchaWidget);
+    });
     captchaBlock.textContent = 'Loading spam verification…';
     const sdk = document.createElement('script');
     window.loadRuvantCaptcha = () => {
@@ -129,38 +145,31 @@ if (form) {
     form.elements.name.focus({ preventScroll: true });
   }));
 
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
+  form.addEventListener('submit', e => {
+    if (button.disabled) {
+      e.preventDefault();
+      return;
+    }
     const bad = fields.filter(el => !check(el));
-    if (bad.length) { bad[0].focus(); return; }
-    if (button.disabled) return;
+    if (bad.length) {
+      e.preventDefault();
+      bad[0].focus();
+      return;
+    }
     status.textContent = '';
     if (liveInquiry) {
       if (captchaWidget === undefined || !window.hcaptcha.getResponse(captchaWidget)) {
+        e.preventDefault();
         status.textContent = captchaWidget === undefined
           ? 'Spam verification is unavailable. Refresh the page to try again.'
           : 'Complete the spam verification before sending your inquiry.';
         captchaBlock.focus();
         return;
       }
-      const data = new FormData(form);
-      data.set('h-captcha-response', window.hcaptcha.getResponse(captchaWidget));
-      data.set('access_key', WEB3FORMS_ACCESS_KEY);
-      data.set('subject', 'New Ruvant project inquiry');
       button.disabled = true;
-      try {
-        const r = await fetch(FORM_ENDPOINT, { method: 'POST', headers: { Accept: 'application/json' }, body: data });
-        const result = await r.json();
-        if (!r.ok || result.success !== true) throw new Error('Submission rejected');
-      } catch {
-        status.textContent = 'Your inquiry was not sent. Check your connection and try again, or email us directly.';
-        button.disabled = false;
-        window.hcaptcha.reset(captchaWidget);
-        return;
-      }
-      location.assign('thank-you.html');
       return;
     }
+    e.preventDefault();
     const done = document.getElementById('confirmation');
     done.querySelector('.who').textContent = form.elements.name.value.trim().split(/\s+/)[0];
     done.querySelector('.preview').textContent = 'Preview complete. Your inquiry was not sent.';
