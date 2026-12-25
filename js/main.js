@@ -67,6 +67,7 @@ if (form) {
     form.action = FORM_ENDPOINT;
     form.method = 'post';
     form.addEventListener('formdata', ({ formData }) => {
+      formData.delete('g-recaptcha-response');
       formData.set('access_key', WEB3FORMS_ACCESS_KEY);
       formData.set('subject', 'New Ruvant project inquiry');
       formData.set('redirect', new URL('thank-you.html', location.href).href);
@@ -96,7 +97,7 @@ if (form) {
         }
       });
     };
-    sdk.src = 'https://js.hcaptcha.com/1/api.js?onload=loadRuvantCaptcha&render=explicit';
+    sdk.src = 'https://js.hcaptcha.com/1/api.js?onload=loadRuvantCaptcha&render=explicit&recaptchacompat=off';
     sdk.async = true;
     sdk.addEventListener('error', () => {
       captchaBlock.textContent = 'Spam verification could not load. Refresh the page to try again.';
